@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>一米 Alpha 专属指挥舱 V7</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.5s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+        .task-enter-active, .task-leave-active { transition: all 0.3s ease; }
+        .task-enter-from, .task-leave-to { opacity: 0; transform: translateX(20px); }
+        .list-enter-active, .list-leave-active { transition: all 0.3s ease; }
+        .list-enter-from, .list-leave-to { opacity: 0; transform: translateY(-10px); }
+        [v-cloak] { display: none; }
+        
+        /* 唯美的背景渐变动画 */
+        .bg-gradient-soft {
+            background: linear-gradient(-45deg, #fbc2eb, #a6c1ee, #fbc2eb, #e0c3fc);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+    </style>
+</head>
+<body class="text-gray-800 font-sans antialiased overflow-hidden">
+
+<div id="app" v-cloak class="h-screen w-screen">
+
+    <transition name="fade">
+        <div v-if="!isLoggedIn" class="fixed inset-0 bg-gradient-soft flex flex-col items-center justify-center z-[100] relative overflow-hidden">
+            <img src="https://cdn-icons-png.flaticon.com/512/1202/1202125.png" class="absolute bottom-10 right-16 w-28 opacity-70 hover:opacity-100 transition duration-500 transform hover:scale-110 cursor-pointer" alt="Sleeping Cat">
+            <img src="https://cdn-icons-png.flaticon.com/512/1864/1864514.png" class="absolute top-20 left-20 w-24 opacity-70 hover:opacity-100 transition duration-500 transform -scale-x-100 cursor-pointer hover:-rotate-12" alt="Playing Cat">
+
+            <div class="bg-white/40 backdrop-blur-md border border-white/50 p-10 rounded-3xl shadow-2xl relative z-10 w-96 text-center">
+                <h1 class="text-3xl font-black text-gray-800 mb-2 tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-purple-500 to-pink-500">
+                    Yimi Alpha
+                </h1>
+                <p class="text-sm text-gray-600 mb-8 font-medium">欢迎回来，请解锁您的专属空间</p>
+                
+                <form @submit.prevent="login" class="relative mt-6">
+                    <img src="https://cdn-icons-png.flaticon.com/512/3884/3884393.png" class="absolute -left-10 top-2 w-10 opacity-80" alt="Orchid">
+                    <img src="https://cdn-icons-png.flaticon.com/512/3884/3884393.png" class="absolute -right-10 top-2 w-10 opacity-80 transform -scale-x-100" alt="Orchid">
+                    
+                    <div class="bg-white/60 rounded-full px-5 py-3 flex items-center shadow-inner border border-white/80 focus-within:ring-2 focus-within:ring-pink-300 transition">
+                        <i class="fa-solid fa-lock text-pink-400 mr-3"></i>
+                        <input type="password" v-model="passwordInput" placeholder="请输入密码..." class="bg-transparent border-none focus:outline-none w-full text-gray-700 tracking-widest" autofocus>
+                    </div>
+                    
+                    <button type="submit" class="mt-8 w-full bg-gradient-to-r from-pink-400 to-purple-400 hover:from-pink-500 hover:to-purple-500 text-white font-bold py-3 px-6 rounded-full shadow-lg transform hover:scale-105 transition duration-300">
+                        进入指挥舱 ✨
+                    </button>
+                </form>
+                <div v-if="loginError" class="mt-4 text-xs text-red-500 font-bold bg-white/50 py-1 rounded-full">
+                    <i class="fa-solid fa-circle-exclamation"></i> 密码不对哦，请再试一次~
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <div v-if="isLoggedIn" class="flex flex-col md:flex-row h-full bg-gray-50">
+        
+        <div class="w-full md:w-80 bg-white border-r border-gray-200 flex flex-col h-1/3 md:h-full overflow-y-auto shadow-sm z-10">
+            <div class="p-6 pb-4">
+                <h1 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-500 to-pink-500 tracking-tight flex items-center gap-2">
+                    <i class="fa-solid fa-layer-group text-pink-400"></i> Yimi Alpha
+                </h1>
+                
+                <div class="mt-4 flex gap-2">
+                    <div @click="requestNotificationPermission" class="flex-1 bg-gray-50 p-2 rounded-lg border border-gray-100 cursor-pointer hover:bg-pink-50 transition text-center flex flex-col items-center justify-center">
+                        <i class="fa-solid fa-volume-high text-lg mb-1" :class="notificationGranted ? 'text-green-400' : 'text-gray-300'"></i>
+                        <span class="text-[10px] font-bold" :class="notificationGranted ? 'text-green-600' : 'text-gray-400'">提醒已开</span>
+                    </div>
+                    <div @click="showPwdModal = true" class="flex-1 bg-gray-50 p-2 rounded-lg border border-gray-100 cursor-pointer hover:bg-purple-50 transition text-center flex flex-col items-center justify-center">
+                        <i class="fa-solid fa-key text-gray-400 text-lg mb-1 hover:text-purple-400"></i>
+                        <span class="text-[10px] font-bold text-gray-500">修改密码</span>
+                    </div>
+                    <div @click="logout" class="flex-1 bg-gray-50 p-2 rounded-lg border border-gray-100 cursor-pointer hover:bg-red-50 transition text-center flex flex-col items-center justify-center">
+                        <i class="fa-solid fa-door-open text-gray-400 text-lg mb-1 hover:text-red-400"></i>
+                        <span class="text-[10px] font-bold text-gray-500">锁定离开</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-4 mb-4">
+                <div @click="setFilter('all')" :class="{'bg-purple-50 ring-2 ring-purple-300': currentFilter === 'all'}" class="bg-gray-50 p-4 rounded-xl cursor-pointer hover:bg-purple-100 transition border border-gray-100 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 text-white flex items-center justify-center text-lg shadow-sm"><i class="fa-solid fa-inbox"></i></div>
+                        <div class="text-sm font-bold text-gray-700">全部待办事项</div>
+                    </div>
+                    <span class="text-2xl font-black text-purple-500">{{ activeTasksCount }}</span>
+                </div>
+            </div>
+
+            <div class="flex-1 px-2 flex flex-col">
+                <div class="px-4 py-2 flex justify-between items-center group">
+                    <h2 class="text-xs font-bold text-gray-400 uppercase tracking-wider">我的业务管线</h2>
+                    <button @click="openFolderModal(null)" class="text-pink-400 hover:text-purple-500 transition text-sm font-bold flex items-center gap-1">
+                        <i class="fa-solid fa-circle-plus"></i> 新建
+                    </button>
+                </div>
+                
+                <ul class="space-y-1 overflow-y-auto flex-1 pb-4">
+                    <transition-group name="list">
+                        <li v-for="folder in folders" :key="folder.id" 
+                            @click="setFilter(folder.id)"
+                            :class="{'bg-purple-50 border-purple-200 font-bold shadow-sm text-purple-700': currentFilter === folder.id, 'hover:bg-gray-100 border-transparent text-gray-600': currentFilter !== folder.id}"
+                            class="px-4 py-3 border rounded-xl cursor-pointer flex justify-between items-center transition group relative">
+                            
+                            <div class="flex items-center space-x-3 w-[70%] truncate">
+                                <span class="text-xl">{{ folder.icon }}</span>
+                                <span class="text-sm truncate">{{ folder.name }}</span>
+                            </div>
+                            
+                            <div class="flex items-center gap-2">
+                                <span v-if="currentFilter !== folder.id" class="text-xs text-gray-400">{{ getFolderActiveCount(folder.id) }}</span>
+                                <div v-show="currentFilter === folder.id" class="flex gap-1">
+                                    <button @click.stop="openFolderModal(folder)" class="w-6 h-6 rounded-full bg-white text-gray-500 hover:text-purple-500 shadow-sm flex items-center justify-center transition"><i class="fa-solid fa-pen text-[10px]"></i></button>
+                                    <button @click.stop="deleteFolder(folder.id)" class="w-6 h-6 rounded-full bg-white text-gray-500 hover:text-red-500 shadow-sm flex items-center justify-center transition"><i class="fa-solid fa-trash text-[10px]"></i></button>
+                                </div>
+                            </div>
+                        </li>
+                    </transition-group>
+                </ul>
+            </div>
+        </div>
+
+        <div class="flex-1 bg-gray-50/50 flex flex-col h-2/3 md:h-full relative">
+            <div class="px-8 py-6 flex justify-between items-end z-10">
+                <h2 class="text-3xl font-black text-gray-800">{{ currentTitle }}</h2>
+                <button @click="clearCompleted" v-if="completedTasksCount > 0" class="text-xs font-bold text-gray-500 hover:text-pink-500 transition px-3 py-1.5 bg-white border border-gray-200 rounded-full hover:bg-pink-50 shadow-sm">
+                    <i class="fa-solid fa-broom mr-1"></i>清理已完成
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto px-6 md:px-12 py-2 pb-10">
+                <transition-group name="task" tag="ul" class="space-y-4">
+                    <li v-for="task in filteredTasks" :key="task.id" 
+                        class="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm transition group flex items-start gap-4 relative hover:shadow-md"
+                        :class="{'border-l-4 border-l-red-400': task.priority == 3 && !task.completed, 'border-l-4 border-l-orange-400': task.priority == 2 && !task.completed, 'border-l-4 border-l-blue-400': task.priority == 1 && !task.completed, 'opacity-50 bg-gray-50': task.completed}">
+                        
+                        <button @click="toggleTask(task.id)" class="mt-1 flex-shrink-0 w-6 h-6 rounded-full border-2 border-gray-300 flex items-center justify-center transition" :class="{'bg-gradient-to-r from-pink-400 to-purple-400 border-none': task.completed}">
+                            <i v-if="task.completed" class="fa-solid fa-check text-white text-[10px]"></i>
+                        </button>
+
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span v-if="task.priority == 3 && !task.completed" class="text-red-500 font-bold tracking-tighter text-sm flex-shrink-0">!!!</span>
+                                <span v-if="task.priority == 2 && !task.completed" class="text-orange-500 font-bold tracking-tighter text-sm flex-shrink-0">!!</span>
+                                <span v-if="task.priority == 1 && !task.completed" class="text-blue-500 font-bold tracking-tighter text-sm flex-shrink-0">!</span>
+                                <input v-model="task.text" @blur="saveData" :class="{'line-through text-gray-400': task.completed}" class="text-lg text-gray-800 font-bold bg-transparent border-none focus:ring-0 focus:outline-none w-full cursor-text hover:bg-gray-50 rounded px-1 -ml-1">
+                            </div>
+                            
+                            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs font-medium">
+                                <span v-if="task.datetime" class="text-pink-600 bg-pink-50 px-2 py-1 rounded-lg border border-pink-100 flex items-center gap-1">
+                                    <i class="fa-regular fa-clock"></i> {{ formatTime(task.datetime) }}
+                                    <span class="text-pink-400 font-normal ml-1">[{{ getReminderText(task.reminderOffset) }}]</span>
+                                    <span v-if="task.notified" class="ml-1 text-red-400 font-bold animate-pulse">(已警报)</span>
+                                </span>
+                                <span class="text-gray-500 bg-gray-100 px-2 py-1 rounded-lg border border-gray-200"><i class="fa-regular fa-folder-open"></i> {{ getFolderName(task.folderId) }}</span>
+                                <span v-if="task.tag" class="text-purple-600 bg-purple-50 px-2 py-1 rounded-lg border border-purple-100">#{{ task.tag }}</span>
+                            </div>
+                        </div>
+                        
+                        <button @click="deleteTask(task.id)" class="absolute top-4 right-4 opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-400 transition p-2 bg-gray-50 rounded-lg">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </li>
+                </transition-group>
+                
+                <div v-if="filteredTasks.length === 0" class="flex flex-col items-center justify-center h-48 text-gray-400 mt-10">
+                    <i class="fa-solid fa-mug-hot text-4xl mb-3 opacity-20 text-pink-400"></i>
+                    <p class="font-bold">当前视图下没有待办任务，喝杯咖啡吧 ☕</p>
+                </div>
+            </div>
+
+            <div class="p-6 bg-white border-t border-gray-100 shadow-[0_-10px_20px_-5px_rgba(0,0,0,0.03)] z-20">
+                <form @submit.prevent="addTask" class="flex flex-col gap-3 max-w-5xl mx-auto">
+                    <div class="flex items-center bg-gray-50 border border-gray-200 rounded-2xl px-5 py-3 focus-within:ring-2 focus-within:ring-purple-200 transition">
+                        <input v-model="newTaskText" type="text" placeholder="📝 记录一条新的待办... (按回车直接保存)" class="flex-1 bg-transparent border-none focus:outline-none text-gray-800 text-lg font-bold" required>
+                    </div>
+                    
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="flex items-center bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 cursor-pointer hover:bg-gray-100 transition">
+                            <i class="fa-regular fa-folder text-gray-400 mr-2"></i>
+                            <select v-model="newTaskFolder" class="bg-transparent text-sm font-semibold text-gray-600 focus:outline-none cursor-pointer w-24">
+                                <option v-for="f in folders" :key="f.id" :value="f.id">{{ f.name }}</option>
+                            </select>
+                        </div>
+
+                        <div class="flex items-center bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 cursor-pointer hover:bg-gray-100 transition">
+                            <i class="fa-solid fa-flag mr-2" :class="priorityColor"></i>
+                            <select v-model="newTaskPriority" class="bg-transparent text-sm font-semibold focus:outline-none cursor-pointer w-20" :class="priorityColor">
+                                <option value="0" class="text-gray-500">无</option>
+                                <option value="1" class="text-blue-500">! 低</option>
+                                <option value="2" class="text-orange-400">!! 中</option>
+                                <option value="3" class="text-red-400">!!! 高</option>
+                            </select>
+                        </div>
+
+                        <div class="flex items-center bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 cursor-pointer hover:border-pink-200 transition">
+                            <i class="fa-regular fa-calendar-check text-pink-400 mr-2"></i>
+                            <input type="datetime-local" v-model="newTaskDatetime" class="bg-transparent text-sm font-semibold text-gray-600 focus:outline-none cursor-pointer">
+                        </div>
+
+                        <transition name="fade">
+                            <div v-if="newTaskDatetime" class="flex items-center bg-pink-50 border border-pink-200 rounded-xl px-3 py-2 cursor-pointer hover:bg-pink-100 transition">
+                                <i class="fa-solid fa-bell text-pink-500 mr-2"></i>
+                                <select v-model="newTaskReminderOffset" class="bg-transparent text-sm font-bold text-pink-600 focus:outline-none cursor-pointer">
+                                    <option value="0">准点提醒</option>
+                                    <option value="15">提前 15 分钟</option>
+                                    <option value="60">提前 1 小时</option>
+                                    <option value="1440">提前 1 天</option>
+                                </select>
+                            </div>
+                        </transition>
+
+                        <div class="flex items-center bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 flex-1 min-w-[100px]">
+                            <input type="text" v-model="newTaskTag" placeholder="#短标签" class="bg-transparent text-sm text-gray-600 focus:outline-none w-full">
+                        </div>
+                        
+                        <button type="submit" class="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-bold text-sm px-6 py-2.5 rounded-xl transition shadow-lg shadow-pink-200">
+                            生成指令
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div v-if="showFolderModal" class="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-[110] transition-opacity">
+            <div class="bg-white rounded-3xl shadow-2xl w-80 overflow-hidden transform transition-all border border-gray-100 p-8">
+                <h3 class="text-xl font-black text-gray-800 mb-6 text-center text-transparent bg-clip-text bg-gradient-to-r from-purple-500 to-pink-500">
+                    {{ editingFolderId ? '编辑业务管线' : '新建业务管线' }}
+                </h3>
+                <div class="space-y-4">
+                    <div class="bg-gray-50 rounded-xl px-4 py-2 flex items-center border border-gray-200 focus-within:border-pink-300">
+                        <span class="text-gray-400 mr-2 font-bold text-xs">图标</span>
+                        <input type="text" v-model="modalFolderIcon" class="bg-transparent border-none focus:outline-none w-full text-lg text-center" placeholder="🌸">
+                    </div>
+                    <div class="bg-gray-50 rounded-xl px-4 py-3 flex items-center border border-gray-200 focus-within:border-pink-300">
+                        <input type="text" v-model="modalFolderName" placeholder="管线名称 (如：财务账单)" class="bg-transparent border-none focus:outline-none w-full text-sm font-bold text-gray-700">
+                    </div>
+                </div>
+                <div class="mt-8 flex gap-3">
+                    <button @click="showFolderModal = false" class="flex-1 py-2 text-sm font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-full transition">取消</button>
+                    <button @click="saveFolder" class="flex-1 py-2 text-sm font-bold text-white bg-gradient-to-r from-pink-400 to-purple-400 hover:from-pink-500 hover:to-purple-500 rounded-full shadow-md transition">保存</button>
+                </div>
+            </div>
+        </div>
+
+        <div v-if="showPwdModal" class="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-[110] transition-opacity">
+            <div class="bg-white rounded-3xl shadow-2xl w-80 overflow-hidden transform transition-all border border-gray-100 p-8">
+                <h3 class="text-xl font-black text-gray-800 mb-6 text-center text-transparent bg-clip-text bg-gradient-to-r from-purple-500 to-pink-500">修改专属密码</h3>
+                <div class="space-y-4">
+                    <div class="bg-gray-50 rounded-xl px-4 py-2 flex items-center border border-gray-200 focus-within:border-pink-300">
+                        <i class="fa-solid fa-unlock text-gray-400 mr-2"></i>
+                        <input type="password" v-model="oldPwd" placeholder="请输入原密码" class="bg-transparent border-none focus:outline-none w-full text-sm">
+                    </div>
+                    <div class="bg-gray-50 rounded-xl px-4 py-2 flex items-center border border-gray-200 focus-within:border-pink-300">
+                        <i class="fa-solid fa-key text-pink-400 mr-2"></i>
+                        <input type="password" v-model="newPwd" placeholder="请输入新密码" class="bg-transparent border-none focus:outline-none w-full text-sm">
+                    </div>
+                </div>
+                <div class="mt-8 flex gap-3">
+                    <button @click="showPwdModal = false" class="flex-1 py-2 text-sm font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-full transition">取消</button>
+                    <button @click="changePassword" class="flex-1 py-2 text-sm font-bold text-white bg-gradient-to-r from-pink-400 to-purple-400 hover:from-pink-500 hover:to-purple-500 rounded-full shadow-md transition">确认修改</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    const { createApp } = Vue;
+    const STORAGE_KEY = 'yimi-todo-v7';
+    const PWD_KEY = 'yimi-pwd-v7';
+
+    createApp({
+        data() {
+            const savedData = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+            const savedPwd = localStorage.getItem(PWD_KEY) || '1234'; 
+            return {
+                isLoggedIn: false,
+                passwordInput: '',
+                correctPassword: savedPwd,
+                loginError: false,
+                
+                showPwdModal: false,
+                oldPwd: '',
+                newPwd: '',
+
+                showFolderModal: false,
+                editingFolderId: null,
+                modalFolderName: '',
+                modalFolderIcon: '🌸',
+
+                currentFilter: 'all', // 只剩下'all'或者指定管线id
+                newTaskText: '',
+                newTaskFolder: 1, 
+                newTaskPriority: 0, 
+                newTaskDatetime: '', 
+                newTaskReminderOffset: 0, // 新增：保存苹果级自定义提醒时间
+                newTaskTag: '',
+                notificationGranted: false,
+                
+                folders: savedData?.folders || [
+                    { id: 1, name: '中国货海运', icon: '🚢' },
+                    { id: 2, name: '老外货快转', icon: '🛒' },
+                    { id: 3, name: '个人备忘录', icon: '📝' }
+                ],
+                tasks: savedData?.tasks || []
+            }
+        },
+        watch: {
+            tasks: { handler() { this.saveData() }, deep: true },
+            folders: { handler() { this.saveData() }, deep: true }
+        },
+        computed: {
+            activeTasksCount() { return this.tasks.filter(t => !t.completed).length; },
+            completedTasksCount() { return this.tasks.filter(t => t.completed).length; },
+            currentTitle() {
+                if (this.currentFilter === 'all') return '全部待办事项';
+                const folder = this.folders.find(f => f.id === this.currentFilter);
+                return folder ? `${folder.icon} ${folder.name}` : '未命名管线';
+            },
+            priorityColor() {
+                if (this.newTaskPriority == 3) return 'text-red-400';
+                if (this.newTaskPriority == 2) return 'text-orange-400';
+                if (this.newTaskPriority == 1) return 'text-blue-400';
+                return 'text-gray-400';
+            },
+            filteredTasks() {
+                let res = this.tasks;
+                if (this.currentFilter !== 'all') {
+                    res = res.filter(t => t.folderId === this.currentFilter);
+                }
+                // 核心排序：优先看是否完成，再看优先级 (!!! 排最前)，最后看创建时间
+                return res.sort((a, b) => {
+                    if (a.completed !== b.completed) return a.completed ? 1 : -1;
+                    if (a.priority !== b.priority) return b.priority - a.priority;
+                    return b.id - a.id; 
+                });
+            }
+        },
+        methods: {
+            login() {
+                if(this.passwordInput === this.correctPassword) {
+                    this.isLoggedIn = true;
+                    this.loginError = false;
+                    this.passwordInput = ''; 
+                } else {
+                    this.loginError = true;
+                }
+            },
+            logout() { this.isLoggedIn = false; },
+            changePassword() {
+                if(this.oldPwd !== this.correctPassword) { alert('原密码不对哦，再确认一下~'); return; }
+                if(!this.newPwd.trim()) { alert('新密码不能为空~'); return; }
+                this.correctPassword = this.newPwd.trim();
+                localStorage.setItem(PWD_KEY, this.correctPassword);
+                this.showPwdModal = false;
+                this.oldPwd = ''; this.newPwd = '';
+                alert('密码修改成功啦！下次请用新密码登录 ✨');
+            },
+
+            saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify({ folders: this.folders, tasks: this.tasks })); },
+            setFilter(id) { 
+                this.currentFilter = id; 
+                if(typeof id === 'number') this.newTaskFolder = id; 
+            },
+            toggleTask(id) { const t = this.tasks.find(t => t.id === id); if (t) t.completed = !t.completed; },
+            deleteTask(id) { this.tasks = this.tasks.filter(t => t.id !== id); },
+            clearCompleted() {
+                if(confirm('要清理掉所有已完成的任务吗？')) {
+                    this.tasks = this.tasks.filter(t => !t.completed);
+                }
+            },
+            getFolderName(id) { const f = this.folders.find(f => f.id === id); return f ? f.name : '未知'; },
+            getFolderActiveCount(id) { return this.tasks.filter(t => t.folderId === id && !t.completed).length; },
+            
+            formatTime(datetimeStr) {
+                if (!datetimeStr) return '';
+                const d = new Date(datetimeStr);
+                return d.toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            },
+
+            getReminderText(offset) {
+                if (offset == 1440) return '提前 1 天提醒';
+                if (offset == 60) return '提前 1 小时提醒';
+                if (offset == 15) return '提前 15 分钟提醒';
+                return '准点提醒';
+            },
+
+            addTask() {
+                if (!this.newTaskText.trim()) return;
+                
+                let targetFolder = this.newTaskFolder;
+                if (!this.folders.find(f => f.id === targetFolder) && this.folders.length > 0) {
+                    targetFolder = this.folders[0].id;
+                }
+
+                this.tasks.unshift({
+                    id: Date.now(),
+                    folderId: targetFolder,
+                    text: this.newTaskText.trim(),
+                    completed: false,
+                    priority: parseInt(this.newTaskPriority), 
+                    datetime: this.newTaskDatetime, 
+                    reminderOffset: parseInt(this.newTaskReminderOffset), // 保存自定义提前量
+                    notified: false, 
+                    tag: this.newTaskTag.trim().replace(/^#+/, '')
+                });
+                
+                this.newTaskText = '';
+                this.newTaskPriority = 0;
+                this.newTaskDatetime = '';
+                this.newTaskReminderOffset = 0;
+                this.newTaskTag = '';
+            },
+
+            openFolderModal(folder) {
+                this.showFolderModal = true;
+                if (folder) {
+                    this.editingFolderId = folder.id;
+                    this.modalFolderName = folder.name;
+                    this.modalFolderIcon = folder.icon;
+                } else {
+                    this.editingFolderId = null;
+                    this.modalFolderName = '';
+                    this.modalFolderIcon = '🌸';
+                }
+            },
+            saveFolder() {
+                if (!this.modalFolderName.trim()) { alert('请输入管线名称哦！'); return; }
+                if (this.editingFolderId) {
+                    const f = this.folders.find(f => f.id === this.editingFolderId);
+                    if (f) {
+                        f.name = this.modalFolderName.trim();
+                        f.icon = this.modalFolderIcon.trim() || '📁';
+                    }
+                } else {
+                    const newId = Date.now();
+                    this.folders.push({
+                        id: newId,
+                        name: this.modalFolderName.trim(),
+                        icon: this.modalFolderIcon.trim() || '🌸'
+                    });
+                    this.setFilter(newId);
+                }
+                this.showFolderModal = false;
+            },
+            deleteFolder(id) {
+                const count = this.tasks.filter(t => t.folderId === id).length;
+                if (count > 0) {
+                    alert(`删不掉哦！里面还有 ${count} 条任务没清空呢。`); return;
+                }
+                if (confirm('确定要删除这个业务管线吗？')) {
+                    this.folders = this.folders.filter(f => f.id !== id);
+                    if (this.currentFilter === id) this.setFilter('all');
+                }
+            },
+
+            requestNotificationPermission() {
+                if (!("Notification" in window)) { alert("浏览器不支持通知"); return; }
+                Notification.requestPermission().then(p => {
+                    this.notificationGranted = (p === "granted");
+                    if(this.notificationGranted) new Notification("提醒功能已开启 🌸");
+                });
+            },
+
+            // 🌟 精准预警引擎 (根据提前设定的偏移量计算) 🌟
+            checkReminders() {
+                if (!this.notificationGranted || !this.isLoggedIn) return; 
+                const now = new Date();
+                this.tasks.forEach(task => {
+                    if (!task.completed && task.datetime && !task.notified) {
+                        const taskTime = new Date(task.datetime);
+                        // 根据设定的偏移量（提前多少分钟）计算真实的触发时间
+                        const triggerTime = new Date(taskTime.getTime() - (task.reminderOffset * 60000));
+                        
+                        if (now >= triggerTime) {
+                            new Notification(`🌸 专属预警：${this.getReminderText(task.reminderOffset)}`, { 
+                                body: task.text 
+                            });
+                            task.notified = true; 
+                            this.saveData();
+                        }
+                    }
+                });
+            }
+        },
+        mounted() {
+            if ("Notification" in window && Notification.permission === "granted") {
+                this.notificationGranted = true;
+            }
+            // 每隔15秒全盘扫描一次，确保不错过任何一个截止节点
+            setInterval(this.checkReminders, 15000); 
+        }
+    }).mount('#app')
+</script>
+</body>
+</html>
